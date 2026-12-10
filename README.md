@@ -1,8 +1,14 @@
 # Epic Earth
 
-Pick a date and watch that whole day of Earth turning, as a smooth one-minute
-video (1,800 frames at 30 fps), made from NASA's
-[EPIC](https://epic.gsfc.nasa.gov/) camera on the DSCOVR satellite.
+Pick a date and watch that whole day of Earth turning, smoothly, in one
+minute, made from NASA's [EPIC](https://epic.gsfc.nasa.gov/) camera on the
+DSCOVR satellite.
+
+**The website renders the globe live in the visitor's browser** with WebGL,
+so a day starts playing in about a second, at the screen's refresh rate, and
+can be scrubbed or sped up. The Python server is only needed for
+downloadable MP4 and GIF files, made the first time someone asks for that
+day, and as a fallback for browsers without WebGL2.
 
 EPIC photographs the sunlit side of Earth only about every 65–120 minutes
 (13–22 natural-colour photos a day), so the in-between frames are generated.
@@ -21,6 +27,10 @@ renderer uses the geometry instead:
    projection, which is accurate to within 0.3° at DSCOVR's 1.5 million km).
    That point is looked up in both photos, and the two samples are blended
    by time and by how face-on each photo sees that point.
+
+The browser (`frontend/js/globe.js`, a WebGL2 shader) and the server
+(`backend/epic_earth/geometry.py`) use the same method; a frame rendered by
+each at the same moment differs by under 2/255 on average.
 
 Checked on 2024-06-01 (22 photos):
 - A photo re-projected onto itself is reproduced exactly.
@@ -42,11 +52,33 @@ could fix both. It would also make a natural separate, sellable API.
 | `backend/epic_earth/geometry.py` | The sphere maths and frame renderer |
 | `backend/epic_earth/renderer.py` | Day pipeline: download, render frames in threads, stream to ffmpeg, make GIF |
 | `backend/epic_earth/worker.py` | Background job queue (renders on demand, caches results) |
-| `frontend/` | Static website for Netlify |
+| `frontend/` | Static website for Netlify, no build step |
+| `frontend/js/globe.js` | WebGL2 renderer (the same sphere method, per pixel on the GPU) |
+| `frontend/js/day.js` | Loads a day's photos, finds the Earth's disk in each, keeps a few on the GPU |
+| `frontend/js/app.js` | Page logic: date picker, playback, downloads, fallback |
 | `deploy/` | Single-server deployment with Docker Compose and Caddy (automatic HTTPS) |
 | `archive/java/` | The previous Spring Boot version, kept for reference |
 
-## Outputs per day
+## The live player
+
+- Photos come through a relay at `/nasa/`. NASA's image server sends no
+  CORS headers, so a page may only read photo pixels from its own origin.
+  On Netlify the relay is a proxy rule in `netlify.toml`; locally, the
+  backend provides the same paths. Only natural-colour date lists and photos
+  are relayed.
+- By default it uses NASA's 1080 px JPGs, about 5 MB per day. The **HD**
+  switch loads the 2048 px PNGs instead, about 60 MB per day, for large or
+  high-DPI screens.
+- Playback starts once the first two photos arrive, and the rest stream in.
+  Only about 4 photos are on the GPU at a time, so it runs on phones.
+- Controls: play/pause (or Space, or a click on the globe), a timeline with
+  a mark for each photo, a UTC clock, ¼× to 4× speed, and links shareable
+  with `?date=`. It starts paused if the visitor prefers reduced motion.
+- Bandwidth: relayed photos count towards Netlify's bandwidth allowance, so
+  check the current limits for your plan. A full-day view is about 5 MB, or
+  60 MB in HD; browsers cache photos for a year.
+
+## Downloadable files per day
 
 | File | Size (2024-06-01) | Use |
 |---|---|---|
@@ -54,7 +86,7 @@ could fix both. It would also make a natural separate, sellable API.
 | MP4, 1024×1024, 60 s, 30 fps | ~6 MB | Streams in the website's player |
 | GIF, 400×400, 12 s, 15 fps | ~10–15 MB | Shareable preview |
 
-A full day takes about 5 minutes on 4 CPU cores and peaks at about 1.3 GB of
+The server takes about 5 minutes for a full day on 4 CPU cores and peaks at about 1.3 GB of
 memory. Each date renders once. The result is stored and recorded in the
 database, so later visitors get it instantly. Changing the output settings
 (size, fps, length) or `RENDERER_VERSION` makes dates render afresh.
@@ -70,7 +102,8 @@ python -m pytest
 python -m epic_earth serve          # API on http://localhost:8000
 ```
 
-In another terminal, serve the website (its `config.js` points at `localhost:8000`):
+In another terminal, serve the website. Its `config.js` points at
+`localhost:8000` for both downloads and the NASA relay:
 
 ```bash
 cd frontend && python -m http.server 5500
@@ -90,6 +123,7 @@ cd backend && python -m epic_earth render 2024-06-01 -o out/
 | `GET /api/days/{YYYY-MM-DD}` | Status (`not_started`, `queued`, `downloading`, `rendering`, `encoding`, `done`, `failed`), progress and video URLs |
 | `POST /api/days/{YYYY-MM-DD}/render` | Start rendering a day. Does nothing if it is already done or queued |
 | `GET /media/...` | Video files, when stored locally |
+| `GET /nasa/...` | Relay to NASA for the live player, for local development (Netlify relays in production) |
 
 Settings are environment variables; see `backend/.env.example`.
 
@@ -97,14 +131,17 @@ Settings are environment variables; see `backend/.env.example`.
 
 ### Website: Netlify
 
-Connect the repo in Netlify; `netlify.toml` publishes `frontend/`. Set the
-environment variable `EPIC_API_BASE` to the backend's URL (for example
-`https://api.epic-earth.example`). Then set `CORS_ORIGINS` on the backend to
-the Netlify site's URL.
+Connect the repo in Netlify; `netlify.toml` publishes `frontend/` and sets
+up the `/nasa/` relay. The live player works with nothing else.
+
+To offer downloads, set the environment variable `EPIC_API_BASE` to the
+backend's URL (for example `https://api.epic-earth.example`), and set
+`CORS_ORIGINS` on the backend to the Netlify site's URL. Without
+`EPIC_API_BASE`, downloads are hidden.
 
 ### Render server: options
 
-The render server needs a few CPU cores, 2–4 GB of RAM, ffmpeg and
+The render server is only needed for downloads. It needs a few CPU cores, 2–4 GB of RAM, ffmpeg and
 somewhere to keep videos. No GPU is needed. Prices below are rough; check
 current pricing before choosing.
 

@@ -5,16 +5,19 @@ GET  /api/dates               dates NASA has photos for (newest first)
 GET  /api/days/{date}         render status and video links for a day
 POST /api/days/{date}/render  start rendering a day (no-op if already done/queued)
 GET  /media/...               the videos, when stored locally
+GET  /nasa/...                relay to NASA's EPIC service for the live player
+                              (natural-colour date lists and photos only)
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import date
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -28,8 +31,17 @@ from .worker import Worker
 log = logging.getLogger(__name__)
 
 
+# Paths the /nasa/ relay passes through, and how long browsers may cache them.
+RELAY_PATHS = [
+    (re.compile(r"api/natural/all"), 3600),
+    (re.compile(r"api/natural/date/\d{4}-\d{2}-\d{2}"), 3600),
+    (re.compile(r"archive/natural/\d{4}/\d{2}/\d{2}/(jpg|png)/epic_1b_\d{14}\.(jpg|png)"), 31536000),
+]
+
+
 def create_app(settings: Settings | None = None, client: EpicClient | None = None,
-               storage: Storage | None = None, worker_render_fn=None) -> FastAPI:
+               storage: Storage | None = None, worker_render_fn=None,
+               relay_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = settings or get_settings()
     client = client or EpicClient(settings.epic_base_url)
     storage = storage or make_storage(settings)
@@ -37,12 +49,17 @@ def create_app(settings: Settings | None = None, client: EpicClient | None = Non
     worker = Worker(settings, database, storage, client,
                     **({"render_fn": worker_render_fn} if worker_render_fn else {}))
 
+    relay = {"http": None}
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        relay["http"] = httpx.AsyncClient(timeout=60, follow_redirects=True, transport=relay_transport,
+                                          headers={"User-Agent": "epic-earth-relay/1.0"})
         if settings.run_worker:
             worker.start()
         yield
         worker.stop()
+        await relay["http"].aclose()
 
     app = FastAPI(title="Epic Earth", version="1.0", lifespan=lifespan)
     app.state.settings, app.state.db, app.state.worker = settings, database, worker
@@ -114,6 +131,30 @@ def create_app(settings: Settings | None = None, client: EpicClient | None = Non
             row, _ = await run_in_threadpool(database.enqueue, day, settings.render_key)
             worker.notify()
         return describe(day, row)
+
+    @app.get("/nasa/{path:path}")
+    async def nasa_relay(path: str):
+        """Pass NASA's EPIC data through, so browsers may read the photos'
+        pixels (NASA's image server sends no CORS headers). Only the paths
+        the live player needs are allowed."""
+        cache = None
+        for pattern, max_age in RELAY_PATHS:
+            if pattern.fullmatch(path):
+                cache = max_age
+                break
+        if cache is None:
+            raise HTTPException(404, "Not a relayed path")
+        try:
+            r = await relay["http"].get(f"{settings.epic_base_url}/{path}")
+        except httpx.HTTPError:
+            raise HTTPException(502, "NASA's EPIC service is not responding")
+        if r.status_code != 200:
+            raise HTTPException(r.status_code if r.status_code == 404 else 502, "NASA returned an error")
+        return Response(
+            content=r.content,
+            media_type=r.headers.get("content-type", "application/octet-stream"),
+            headers={"Cache-Control": f"public, max-age={cache}"},
+        )
 
     if isinstance(storage, LocalStorage):
         app.mount("/media", StaticFiles(directory=storage.root), name="media")

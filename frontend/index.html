@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="config.js"></script>
-  <script src="app.js" defer></script>
+  <script type="module" src="js/app.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -29,9 +29,11 @@
     </section>
     <p id="date-note" class="note" role="status" hidden></p>
 
-    <section class="stage" aria-label="Video">
-      <div class="frame">
-        <video id="video" playsinline muted loop preload="auto" aria-label="Earth rotating over the chosen day"></video>
+    <section class="stage" aria-label="Player">
+      <div class="frame" id="frame">
+        <canvas id="globe" role="img" aria-label="Earth rotating over the chosen day"></canvas>
+        <video id="video" playsinline muted loop preload="auto" hidden aria-label="Earth rotating over the chosen day"></video>
+        <div id="buffering" class="buffering" hidden aria-hidden="true"><div class="spinner small"></div></div>
         <div id="overlay" class="overlay">
           <div class="spinner" aria-hidden="true"></div>
           <p id="status-text" class="status-text" role="status" aria-live="polite">Loading…</p>
@@ -40,24 +42,52 @@
           <button type="button" id="retry" class="ghost" hidden>Try again</button>
         </div>
       </div>
-      <div class="readout">
-        <span id="clock" class="clock" aria-live="off">--:-- UTC</span>
-        <span id="meta" class="meta"></span>
+
+      <div id="transport" class="transport">
+        <button type="button" id="play" class="play" aria-label="Pause">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="timeline">
+          <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Time of day">
+          <div id="ticks" class="ticks" aria-hidden="true"></div>
+        </div>
+        <span id="clock" class="clock">--:-- UTC</span>
+        <label class="speed">
+          <span class="visually-hidden">Speed</span>
+          <select id="speed">
+            <option value="0.25">¼×</option>
+            <option value="0.5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label class="hd" title="Full 2048 px photos: sharper on large and high-DPI screens, but about 60 MB per day instead of 5 MB">
+          <input type="checkbox" id="hd"> HD
+        </label>
       </div>
+      <p id="meta" class="meta"></p>
     </section>
 
     <section id="downloads" class="downloads" aria-label="Downloads" hidden>
-      <a id="dl-video" class="button" href="#" target="_blank" rel="noopener">Download MP4 <small id="dl-video-size"></small></a>
-      <a id="dl-gif" class="button secondary" href="#" target="_blank" rel="noopener">Download GIF <small id="dl-gif-size"></small></a>
+      <div id="dl-ready" class="dl-row" hidden>
+        <a id="dl-video" class="button" href="#" target="_blank" rel="noopener">Download MP4 <small id="dl-video-size"></small></a>
+        <a id="dl-gif" class="button secondary" href="#" target="_blank" rel="noopener">Download GIF <small id="dl-gif-size"></small></a>
+      </div>
+      <div id="dl-make" class="dl-row" hidden>
+        <button type="button" id="dl-make-btn" class="secondary-btn">Make MP4 &amp; GIF downloads</button>
+      </div>
+      <p id="dl-status" class="dl-status" role="status" aria-live="polite" hidden></p>
     </section>
 
     <section class="about">
       <h2>How it's made</h2>
-      <p>The DSCOVR satellite sits between the Earth and the Sun and photographs the sunlit side about every hour.
-        That's only 13–22 photos a day, too few for smooth motion. We place each photo onto a 3D globe,
-        turn the globe to every moment in between, and blend the nearest photos. The result is 1,800 frames
-        (30 per second for a minute) that follow the real rotation of the Earth.</p>
-      <p>The first viewing of a day takes a few minutes to make, and after that it's instant for everyone.</p>
+      <p>The DSCOVR satellite sits between the Earth and the Sun and photographs the sunlit side every one to two hours,
+        which is too few photos for smooth motion. Your browser places each photo onto a 3D globe,
+        turns the globe to every moment in between, and blends the nearest photos, live on your graphics card.
+        The motion follows the real rotation of the Earth.</p>
+      <p>Downloadable videos (60 seconds, 30 fps, up to 2048&nbsp;px) are made on our server the first time someone asks for that day.</p>
     </section>
   </main>
 

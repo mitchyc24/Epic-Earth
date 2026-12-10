@@ -101,3 +101,28 @@ def test_stale_jobs_are_requeued(tmp_path):
     assert d.requeue_stale() == 0  # still fresh
     assert d.requeue_stale(older_than=timedelta(seconds=-1)) == 1
     assert d.get(DAY, "k").status == db.QUEUED
+
+
+def test_nasa_relay_only_passes_allowed_paths(tmp_path, monkeypatch):
+    import httpx
+
+    seen = []
+
+    def nasa(request):
+        seen.append(request.url.path)
+        return httpx.Response(200, content=b"\xff\xd8jpeg", headers={"content-type": "image/jpeg"})
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app(Settings(), client=FakeClient(), worker_render_fn=fake_render,
+                     relay_transport=httpx.MockTransport(nasa))
+    with TestClient(app) as c:
+        ok = c.get("/nasa/archive/natural/2024/06/01/jpg/epic_1b_20240601004554.jpg")
+        assert ok.status_code == 200 and ok.content == b"\xff\xd8jpeg"
+        assert ok.headers["content-type"] == "image/jpeg"
+        assert "max-age=31536000" in ok.headers["cache-control"]
+        assert c.get("/nasa/api/natural/date/2024-06-01").status_code == 200
+        for bad in ("/nasa/api/enhanced/all", "/nasa/archive/natural/2024/06/01/jpg/../../x",
+                    "/nasa/about", "/nasa/archive/natural/2024/06/01/jpg/evil.jpg"):
+            assert c.get(bad).status_code == 404, bad
+    assert seen == ["/archive/natural/2024/06/01/jpg/epic_1b_20240601004554.jpg",
+                    "/api/natural/date/2024-06-01"]
