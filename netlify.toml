@@ -1,0 +1,19 @@
+# Netlify serves the static site in frontend/.
+# Set EPIC_API_BASE in Netlify (Site settings > Environment variables) to the
+# backend's public URL, e.g. https://api.epic-earth.example; the build writes
+# it into config.js. Without it, config.js is published as committed.
+[build]
+  base = "frontend"
+  publish = "."
+  command = 'if [ -n "$EPIC_API_BASE" ]; then printf "window.EPIC_EARTH_CONFIG = { apiBase: \"%s\" };\n" "$EPIC_API_BASE" > config.js; fi'
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/config.js"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

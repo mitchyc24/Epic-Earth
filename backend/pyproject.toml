@@ -1,0 +1,26 @@
+[project]
+name = "epic-earth"
+version = "1.0.0"
+description = "Smooth daily videos of Earth from NASA's EPIC camera"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "httpx>=0.27",
+    "sqlalchemy>=2.0",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.9",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+s3 = ["boto3>=1.34"]
+postgres = ["psycopg[binary]>=3.1"]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["epic_earth"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

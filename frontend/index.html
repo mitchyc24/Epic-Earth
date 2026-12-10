@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Epic Earth: a day on Earth in one minute</title>
+  <meta name="description" content="Pick a date and watch that whole day of Earth turning, smoothed from NASA's EPIC camera a million miles away.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1>Epic Earth</h1>
+    <p class="tagline">One day on Earth, in one minute. Photographed by NASA's EPIC camera from 1.5 million km away.</p>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="Choose a day">
+      <button type="button" id="prev" class="step" aria-label="Previous day">&larr;</button>
+      <label class="date-field">
+        <span class="visually-hidden">Date</span>
+        <input type="date" id="date" required>
+      </label>
+      <button type="button" id="next" class="step" aria-label="Next day">&rarr;</button>
+      <button type="button" id="latest" class="ghost">Latest</button>
+    </section>
+    <p id="date-note" class="note" role="status" hidden></p>
+
+    <section class="stage" aria-label="Video">
+      <div class="frame">
+        <video id="video" playsinline muted loop preload="auto" aria-label="Earth rotating over the chosen day"></video>
+        <div id="overlay" class="overlay">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="status-text" class="status-text" role="status" aria-live="polite">Loading…</p>
+          <div class="bar" aria-hidden="true"><div id="bar-fill" class="bar-fill"></div></div>
+          <p id="status-detail" class="status-detail"></p>
+          <button type="button" id="retry" class="ghost" hidden>Try again</button>
+        </div>
+      </div>
+      <div class="readout">
+        <span id="clock" class="clock" aria-live="off">--:-- UTC</span>
+        <span id="meta" class="meta"></span>
+      </div>
+    </section>
+
+    <section id="downloads" class="downloads" aria-label="Downloads" hidden>
+      <a id="dl-video" class="button" href="#" target="_blank" rel="noopener">Download MP4 <small id="dl-video-size"></small></a>
+      <a id="dl-gif" class="button secondary" href="#" target="_blank" rel="noopener">Download GIF <small id="dl-gif-size"></small></a>
+    </section>
+
+    <section class="about">
+      <h2>How it's made</h2>
+      <p>The DSCOVR satellite sits between the Earth and the Sun and photographs the sunlit side about every hour.
+        That's only 13–22 photos a day, too few for smooth motion. We place each photo onto a 3D globe,
+        turn the globe to every moment in between, and blend the nearest photos. The result is 1,800 frames
+        (30 per second for a minute) that follow the real rotation of the Earth.</p>
+      <p>The first viewing of a day takes a few minutes to make, and after that it's instant for everyone.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Photos: <a href="https://epic.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EPIC team</a>, DSCOVR mission.
+      Not affiliated with or endorsed by NASA.</p>
+  </footer>
+</body>
+</html>

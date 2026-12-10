@@ -1,0 +1,28 @@
+# Fly.io deployment, run from the backend/ folder:
+#   cd backend && fly launch --no-deploy --copy-config
+#   fly volumes create epic_data --size 10 --region <region>
+#   fly deploy
+app = "epic-earth-api"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DATA_DIR = "/data"
+  PUBLIC_BASE_URL = "https://epic-earth-api.fly.dev"
+
+[mounts]
+  source = "epic_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Keep one machine running so renders aren't cut off by scale-to-zero.
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+[[vm]]
+  size = "performance-2x"
+  memory = "4gb"
