@@ -1,0 +1,31 @@
+# Single-server deployment (e.g. a Hetzner or DigitalOcean VPS).
+#   1. Point a DNS record (e.g. api.epic-earth.example) at the server.
+#   2. cp ../backend/.env.example ../backend/.env and edit it.
+#   3. API_DOMAIN=api.epic-earth.example docker compose up -d --build
+# Caddy fetches and renews the HTTPS certificate automatically.
+services:
+  api:
+    build: ../backend
+    env_file: ../backend/.env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - epic-data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN to the API's domain name}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  epic-data:
+  caddy-data:

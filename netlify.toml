@@ -1,0 +1,35 @@
+# Netlify serves the static site in frontend/.
+#
+# Set EPIC_API_BASE in Netlify (Site settings > Environment variables) to the
+# render server's public URL, e.g. https://api.epic-earth.example, to offer
+# MP4/GIF downloads. Without it the committed config.js is used: the live
+# player works and downloads are hidden.
+[build]
+  base = "frontend"
+  publish = "."
+  command = 'if [ -n "$EPIC_API_BASE" ]; then printf "window.EPIC_EARTH_CONFIG = { apiBase: \"%s\", nasaBase: \"/nasa\" };\n" "$EPIC_API_BASE" > config.js; fi'
+
+# Relay NASA's EPIC data through this site. NASA's image server sends no
+# CORS headers, so the browser may only read photo pixels (to draw them on
+# the GPU) when they come from our own origin. Only natural-colour data is
+# relayed.
+[[redirects]]
+  from = "/nasa/api/natural/*"
+  to = "https://epic.gsfc.nasa.gov/api/natural/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/nasa/archive/natural/*"
+  to = "https://epic.gsfc.nasa.gov/archive/natural/:splat"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/config.js"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

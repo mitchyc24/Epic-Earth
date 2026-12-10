@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Epic Earth: a day on Earth in one minute</title>
+  <meta name="description" content="Pick a date and watch that whole day of Earth turning, smoothed from NASA's EPIC camera a million miles away.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1>Epic Earth</h1>
+    <p class="tagline">One day on Earth, in one minute. Photographed by NASA's EPIC camera from 1.5 million km away.</p>
+  </header>
+
+  <main>
+    <section class="controls" aria-label="Choose a day">
+      <button type="button" id="prev" class="step" aria-label="Previous day">&larr;</button>
+      <label class="date-field">
+        <span class="visually-hidden">Date</span>
+        <input type="date" id="date" required>
+      </label>
+      <button type="button" id="next" class="step" aria-label="Next day">&rarr;</button>
+      <button type="button" id="latest" class="ghost">Latest</button>
+    </section>
+    <p id="date-note" class="note" role="status" hidden></p>
+
+    <section class="stage" aria-label="Player">
+      <div class="frame" id="frame">
+        <canvas id="globe" role="img" aria-label="Earth rotating over the chosen day"></canvas>
+        <video id="video" playsinline muted loop preload="auto" hidden aria-label="Earth rotating over the chosen day"></video>
+        <div id="buffering" class="buffering" hidden aria-hidden="true"><div class="spinner small"></div></div>
+        <div id="overlay" class="overlay">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="status-text" class="status-text" role="status" aria-live="polite">Loading…</p>
+          <div class="bar" aria-hidden="true"><div id="bar-fill" class="bar-fill"></div></div>
+          <p id="status-detail" class="status-detail"></p>
+          <button type="button" id="retry" class="ghost" hidden>Try again</button>
+        </div>
+      </div>
+
+      <div id="transport" class="transport">
+        <button type="button" id="play" class="play" aria-label="Pause">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="timeline">
+          <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Time of day">
+          <div id="ticks" class="ticks" aria-hidden="true"></div>
+        </div>
+        <span id="clock" class="clock">--:-- UTC</span>
+        <label class="speed">
+          <span class="visually-hidden">Speed</span>
+          <select id="speed">
+            <option value="0.25">¼×</option>
+            <option value="0.5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label class="hd" title="Full 2048 px photos: sharper on large and high-DPI screens, but about 60 MB per day instead of 5 MB">
+          <input type="checkbox" id="hd"> HD
+        </label>
+      </div>
+      <p id="meta" class="meta"></p>
+    </section>
+
+    <section id="downloads" class="downloads" aria-label="Downloads" hidden>
+      <div id="dl-ready" class="dl-row" hidden>
+        <a id="dl-video" class="button" href="#" target="_blank" rel="noopener">Download MP4 <small id="dl-video-size"></small></a>
+        <a id="dl-gif" class="button secondary" href="#" target="_blank" rel="noopener">Download GIF <small id="dl-gif-size"></small></a>
+      </div>
+      <div id="dl-make" class="dl-row" hidden>
+        <button type="button" id="dl-make-btn" class="secondary-btn">Make MP4 &amp; GIF downloads</button>
+      </div>
+      <p id="dl-status" class="dl-status" role="status" aria-live="polite" hidden></p>
+    </section>
+
+    <section class="about">
+      <h2>How it's made</h2>
+      <p>The DSCOVR satellite sits between the Earth and the Sun and photographs the sunlit side every one to two hours,
+        which is too few photos for smooth motion. Your browser places each photo onto a 3D globe,
+        turns the globe to every moment in between, and blends the nearest photos, live on your graphics card.
+        The motion follows the real rotation of the Earth.</p>
+      <p>Downloadable videos (60 seconds, 30 fps, up to 2048&nbsp;px) are made on our server the first time someone asks for that day.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Photos: <a href="https://epic.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EPIC team</a>, DSCOVR mission.
+      Not affiliated with or endorsed by NASA.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{$API_DOMAIN} {
+	encode gzip
+	# Finished videos never change, so browsers and CDNs may keep them.
+	@media path /media/*
+	header @media Cache-Control "public, max-age=31536000, immutable"
+	reverse_proxy api:8000
+}

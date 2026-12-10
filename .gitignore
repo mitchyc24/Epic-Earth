@@ -49,3 +49,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Python backend
+backend/data/
+backend/out/
+.pytest_cache/
+
+# Netlify CLI link state
+.netlify
